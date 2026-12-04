@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Narrador — estúdio</title>
+<style>
+  :root {
+    --bg: #0d0f12; --panel: #15181d; --line: #262b33; --ink: #e6e2d8; --muted: #8b8f98;
+    --accent: #c9a45c; --accent-ink: #1a1406; --bad: #d46a5f; --ok: #7fb38a;
+    font-family: "Segoe UI", system-ui, sans-serif; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 14px 22px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font: 600 18px Georgia, serif; letter-spacing: .04em; }
+  header .st { color: var(--muted); font-size: 12px; margin-left: auto; font-variant-numeric: tabular-nums; }
+  main { display: grid; grid-template-columns: 240px 1fr 340px; height: calc(100vh - 52px); }
+  section { padding: 16px; overflow: auto; border-right: 1px solid var(--line); }
+  section:last-child { border-right: 0; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .story { padding: 8px 10px; border-radius: 6px; cursor: pointer; margin-bottom: 2px; }
+  .story:hover { background: var(--panel); }
+  .story.sel { background: var(--panel); outline: 1px solid var(--line); }
+  .story small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  textarea { width: 100%; height: calc(100% - 90px); resize: none; background: var(--panel); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 8px; padding: 14px; font: 15px/1.6 Georgia, serif; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  input, select { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+  label { display: block; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
+  .full { width: 100%; }
+  button { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .job { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  .job .t { display: flex; justify-content: space-between; gap: 8px; }
+  .job .m { color: var(--muted); font-size: 12px; margin: 4px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .s-done { color: var(--ok); } .s-error { color: var(--bad); }
+  audio { width: 100%; margin-top: 8px; height: 34px; }
+  a { color: var(--accent); }
+  .hint { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  code { background: var(--panel); padding: 1px 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Narrador</h1><span class="hint">estúdio local de narração</span>
+  <span class="st" id="st">conectando…</span>
+</header>
+<main>
+  <section>
+    <h2>Roteiros</h2>
+    <div id="stories"></div>
+    <button class="full" style="margin-top:10px" onclick="newStory()">+ novo roteiro</button>
+  </section>
+
+  <section>
+    <div class="row">
+      <input id="name" placeholder="nome-do-arquivo" style="flex:1">
+      <button onclick="save()">Salvar</button>
+      <button onclick="previewSel()" id="pv">Prévia da seleção</button>
+      <button class="primary" onclick="narrate()" id="nar">Narrar história</button>
+    </div>
+    <textarea id="editor" spellcheck="false"></textarea>
+    <p class="hint">Linha em branco = pausa · <code># Título</code> · <code>[pause 2]</code> · <code>***</code> quebra de cena ·
+      <code>% nota</code> não é lida · Orpheus: <code>&lt;sigh&gt;</code> <code>&lt;gasp&gt;</code></p>
+  </section>
+
+  <section>
+    <h2>Voz</h2>
+    <label>Motor</label>
+    <select id="engine" class="full" onchange="fillVoices()"></select>
+    <label>Voz <span class="hint">(misture: af_heart,af_nicole)</span></label>
+    <input id="voice" class="full" list="voices">
+    <datalist id="voices"></datalist>
+    <div id="vdesc" class="hint"></div>
+    <div class="row" style="margin-top:6px">
+      <div style="flex:1"><label>Velocidade</label><input id="speed" type="number" step="0.02" min="0.7" max="1.3" class="full"></div>
+      <div style="flex:1"><label>Temperatura</label><input id="temperature" type="number" step="0.05" min="0.3" max="1" class="full"></div>
+    </div>
+    <div class="row" id="cbrow">
+      <div style="flex:1"><label>Emoção <span class="hint">(chatterbox)</span></label><input id="exaggeration" type="number" step="0.05" min="0.2" max="1" class="full"></div>
+      <div style="flex:1"><label>Ritmo/cfg <span class="hint">(menor = pausado)</span></label><input id="cfg_weight" type="number" step="0.05" min="0.1" max="1" class="full"></div>
+    </div>
+    <label>Pausa entre frases (s)</label>
+    <input id="sentence_gap" type="number" step="0.05" min="0.1" max="2" class="full">
+    <label>Trilha de fundo</label>
+    <div class="row"><select id="music" style="flex:1"><option value="">(sem trilha)</option></select>
+      <input id="music_db" type="number" step="1" style="width:70px" title="nível em dBFS"></div>
+    <label><input type="checkbox" id="verify"> Verificar cada trecho com Whisper (refaz os ruins)</label>
+    <label><input type="checkbox" id="hq"> Qualidade HQ (Resemble Enhance, 44.1 kHz)</label>
+
+    <h2 style="margin-top:22px">Trabalhos</h2>
+    <div id="jobs"></div>
+    <div id="prev"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let VOICES = {}, current = null;
+const api = async (path, opt = {}) => {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opt });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+};
+
+function settings() {
+  const v = id => $(id).value.trim();
+  const num = id => v(id) === "" ? null : parseFloat(v(id));
+  return { engine: v("engine"), voice: v("voice") || null, speed: num("speed"), temperature: num("temperature"),
+           exaggeration: num("exaggeration"), cfg_weight: num("cfg_weight"), sentence_gap: num("sentence_gap"),
+           music: v("music") || null, music_db: num("music_db"), verify: $("verify").checked, hq: $("hq").checked };
+}
+
+async function loadStories() {
+  const list = await api("/api/stories");
+  $("stories").innerHTML = list.map(s =>
+    `<div class="story ${s.name === current ? "sel" : ""}" onclick="openStory('${s.name}')">${s.title}
+      <small>${s.name} · ~${s.est_minutes} min${s.rendered ? " · narrado" : ""}</small></div>`).join("")
+    || '<p class="hint">Nenhum roteiro em historias/ ainda.</p>';
+}
+async function openStory(name) {
+  const s = await api(`/api/stories/${name}`);
+  current = name; $("name").value = name; $("editor").value = s.content; loadStories();
+}
+function newStory() {
+  current = null; $("name").value = "";
+  $("editor").value = "---\ntitle: \nvoice: af_heart\nengine: kokoro\nspeed: 0.92\n---\n\n";
+  $("editor").focus();
+}
+async function save() {
+  if (!$("name").value.trim()) { alert("Dê um nome ao arquivo."); return null; }
+  const r = await api(`/api/stories/${encodeURIComponent($("name").value.trim())}`,
+    { method: "PUT", body: JSON.stringify({ content: $("editor").value }) });
+  current = r.name; $("name").value = r.name; loadStories(); return r.name;
+}
+async function narrate() {
+  const name = await save(); if (!name) return;
+  try { await api("/api/jobs", { method: "POST", body: JSON.stringify({ story: name, ...settings() }) }); refreshJobs(); }
+  catch (e) { alert(e.message); }
+}
+async function previewSel() {
+  const ed = $("editor");
+  let text = ed.value.substring(ed.selectionStart, ed.selectionEnd).trim();
+  if (!text) text = ed.value.replace(/^---[\s\S]*?---/, "").trim().split(/\n\s*\n/)[0] || "";
+  if (!text) return;
+  const b = $("pv"); b.disabled = true; b.textContent = "gerando…";
+  try {
+    const r = await api("/api/preview", { method: "POST", body: JSON.stringify({ text: text.slice(0, 1200), ...settings() }) });
+    $("prev").innerHTML = `<div class="job"><div class="t"><b>Prévia</b><span class="hint">${r.render_seconds}s</span></div>
+      <audio controls autoplay src="${r.urls.mp3}"></audio></div>`;
+  } catch (e) { alert(e.message); }
+  b.disabled = false; b.textContent = "Prévia da seleção";
+}
+const fmt = s => s == null ? "" : s > 90 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`;
+async function refreshJobs() {
+  const jobs = await api("/api/jobs");
+  $("jobs").innerHTML = jobs.slice(0, 8).map(j => `
+    <div class="job"><div class="t"><b>${j.settings.title || j.story_name}</b>
+      <span class="s-${j.status}">${j.status}${j.status === "running" ? " · " + Math.round(j.progress * 100) + "%" : ""}</span></div>
+      <div class="m">${j.settings.engine} · ${j.settings.voice}${j.eta_seconds && j.status === "running" ? " · faltam ~" + fmt(j.eta_seconds) : ""}</div>
+      ${j.status === "running" || j.status === "queued" ? `<div class="bar"><i style="width:${j.progress * 100}%"></i></div>
+        <div class="m">${j.message || ""}</div><button onclick="api('/api/jobs/${j.id}/cancel',{method:'POST'})">cancelar</button>` : ""}
+      ${j.urls && j.urls.mp3 ? `<audio controls preload="none" src="${j.urls.mp3}"></audio>
+        <div class="m"><a href="${j.urls.mp3}" download>mp3</a> · <a href="${j.urls.wav}" download>wav</a> ·
+        <a href="${j.urls.srt}" download>legenda .srt</a> · ${j.outputs.duration_min} min
+        ${j.flagged && j.flagged.length ? ` · <span class="s-error">${j.flagged.length} trecho(s) suspeito(s)</span>` : ""}</div>` : ""}
+      ${j.error ? `<div class="m s-error" title="${j.error.replace(/"/g, "'")}">${j.error.split("\n")[0]}</div>` : ""}
+    </div>`).join("") || '<p class="hint">Nada na fila.</p>';
+}
+async function refreshStatus() {
+  try {
+    const s = await api("/api/status");
+    $("st").textContent = `${s.loaded_engines.join(", ") || "nenhum modelo carregado"} · VRAM ${s.vram.used_gb ?? "?"}/${s.vram.total_gb ?? "?"} GB`;
+  } catch { $("st").textContent = "servidor fora do ar"; }
+}
+function fillVoices() {
+  const eng = $("engine").value, vs = VOICES[eng] || [];
+  $("voices").innerHTML = vs.map(v => `<option value="${v.id}">${v.description}</option>`).join("");
+  const fallback = { orpheus: "tara", kokoro: "af_heart", chatterbox: vs.length ? vs[0].id : "narradora" };
+  if (!vs.some(v => $("voice").value.split(/[,:]/)[0] === v.id)) $("voice").value = fallback[eng];
+  $("cbrow").style.display = eng === "chatterbox" ? "" : "none";
+  $("vdesc").textContent = (vs.find(v => v.id === $("voice").value) || {}).description || "";
+}
+(async () => {
+  VOICES = await api("/api/voices");
+  $("engine").innerHTML = Object.keys(VOICES).map(e => `<option>${e}</option>`).join("");
+  const st = await api("/api/status"), d = st.defaults;
+  $("engine").value = d.engine; $("voice").value = d.voice; $("speed").value = d.speed;
+  $("temperature").value = d.temperature; $("music_db").value = d.music_db; $("verify").checked = d.verify; $("hq").checked = d.hq;
+  $("exaggeration").value = d.exaggeration; $("cfg_weight").value = d.cfg_weight; $("sentence_gap").value = d.sentence_gap;
+  fillVoices();
+  $("voice").addEventListener("input", () => {
+    const v = (VOICES[$("engine").value] || []).find(v => v.id === $("voice").value.split(",")[0]);
+    $("vdesc").textContent = v ? v.description : "";
+  });
+  const music = await api("/api/music");
+  $("music").innerHTML += music.map(m => `<option>${m}</option>`).join("");
+  await loadStories(); refreshJobs(); refreshStatus();
+  setInterval(refreshJobs, 2500); setInterval(refreshStatus, 5000);
+})();
+</script>
+</body>
+</html>

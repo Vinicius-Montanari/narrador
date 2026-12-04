@@ -1,0 +1,24 @@
+[project]
+name = "motor-chatterbox"
+version = "0.1.0"
+description = "Ambiente isolado do Chatterbox TTS (precisa de torch 2.6 / transformers 5, incompatíveis com o venv principal)."
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "torch==2.6.0",
+    "torchaudio==2.6.0",
+    "chatterbox-tts",
+    "soundfile",
+    "setuptools<81",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu124" }
+torchaudio = { index = "pytorch-cu124" }
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true

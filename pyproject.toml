@@ -1,0 +1,52 @@
+[project]
+name = "narrador"
+version = "0.1.0"
+description = "Estúdio local de narração: TTS na GPU, servidor HTTP com interface web e MCP para o Claude."
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "torch>=2.6",
+    "torchaudio>=2.6",
+    "numpy<2.3",
+    "soundfile>=0.12",
+    "scipy>=1.11",
+    "pyloudnorm>=0.1.1",
+    "lameenc>=1.7",
+    "kokoro>=0.9.4",
+    "misaki[en]>=0.9.4",
+    "transformers>=4.48,<4.57",
+    "accelerate>=1.0",
+    "snac>=1.2.1",
+    "faster-whisper>=1.1",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "httpx>=0.27",
+    "mcp>=2.3",
+    "pip",
+    "hf-xet>=1.8.0",
+    "librosa>=0.11.0",
+    "praat-parselmouth>=0.4.7",
+    "pedalboard>=0.9.26",
+]
+
+[project.scripts]
+narrador-server = "narrador.server:main"
+narrador-mcp = "narrador.mcp_server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/narrador"]
+
+[tool.uv]
+python-preference = "managed"
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu126" }
+torchaudio = { index = "pytorch-cu126" }
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
